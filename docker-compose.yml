@@ -1,0 +1,42 @@
+services:
+  # 1. The Database
+  db:
+    image: postgres:18.3-alpine3.23
+    container_name: postgres_db
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=secret
+      - POSTGRES_DB=myapp
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # 2. API (Node.js)
+  api:
+    build: 
+      context: .
+      target: builder 
+    container_name: node_api
+    depends_on:
+      db: { condition: service_healthy }
+    ports:
+      - "5000:5000"
+    environment:
+      - DATABASE_URL=postgres://postgres:secret@db:5432/myapp
+      - GOOGLE_CLIENT_ID=
+      - GOOGLE_CLIENT_SECRET=
+      - BETTER_AUTH_URL=http://localhost:5000
+      - NODE_OPTIONS=--max-old-space-size=256
+    volumes:
+      - ./src:/app/src
+      - /app/node_modules # Protect internal modules
+    command: npm run dev
+
+volumes:
+  postgres_data:
